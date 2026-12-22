@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QRDrop</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <!-- Custom macOS-style titlebar -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="traffic-lights">
+        <button class="dot dot-close" id="btn-close" title="Закрыть и очистить сессию" aria-label="Закрыть"></button>
+        <button class="dot dot-min" id="btn-min" title="Свернуть" aria-label="Свернуть"></button>
+        <button class="dot dot-tray" id="btn-tray" title="Скрыть в трей" aria-label="В трей"></button>
+      </div>
+      <div class="app-title" data-tauri-drag-region>QRDrop</div>
+      <div class="titlebar-spacer" data-tauri-drag-region></div>
+    </header>
+
+    <!-- Segmented control -->
+    <div class="seg-wrap">
+      <div class="segmented" role="tablist" aria-label="Режим передачи">
+        <div class="seg-pill" id="seg-pill"></div>
+        <button class="seg-btn active" id="tab-send" role="tab" aria-selected="true">Отправить</button>
+        <button class="seg-btn" id="tab-receive" role="tab" aria-selected="false">Принять</button>
+      </div>
+    </div>
+
+    <div class="error-banner hidden" id="server-error"></div>
+
+    <!-- Main Content -->
+    <main class="content">
+      <!-- SEND VIEW -->
+      <section id="view-send" class="panel">
+        <!-- Empty Dropzone -->
+        <div id="dropzone" class="dropzone">
+          <div class="drop-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4" />
+              <path d="M7 9l5-5 5 5" />
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </svg>
+          </div>
+          <div class="drop-title">Перетащите фото или видео</div>
+          <div class="drop-sub">Один файл, целая пачка или <code>Ctrl+V</code> для скриншота</div>
+          <button type="button" class="btn btn-primary" id="btn-pick">Выбрать файлы</button>
+        </div>
+
+        <!-- QR State (when files selected) -->
+        <div id="send-qr-state" class="qr-state hidden">
+          <div class="qr-card" id="send-qr-card" title="Наведите камеру телефона">
+            <div class="qr-box" id="send-qr-box"></div>
+          </div>
+
+          <div class="stats-row">
+            <button type="button" class="stats-pill" id="btn-toggle-files" title="Показать выбранные файлы">
+              <span id="send-summary">0 файлов</span>
+              <svg class="chev" id="files-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+
+          <div class="chips hidden" id="file-list"></div>
+
+          <div class="actions-row">
+            <button type="button" class="btn btn-secondary" id="btn-add-more">Добавить ещё</button>
+            <button type="button" class="btn btn-subtle-danger" id="btn-clear">Сбросить</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RECEIVE VIEW -->
+      <section id="view-receive" class="panel hidden">
+        <div class="qr-state">
+          <div class="qr-card" title="Отсканируйте на телефоне для отправки файлов на ПК">
+            <div class="qr-box" id="recv-qr-box"></div>
+          </div>
+
+          <div class="recv-caption">Отсканируйте камерой телефона — выберите фото или видео, и они сразу сохранятся сюда.</div>
+
+          <!-- Live transfer status (cleared on reset/exit, no history) -->
+          <div class="transfer-card hidden" id="transfer-card">
+            <div class="transfer-head">
+              <span class="transfer-name" id="transfer-name">Подготовка…</span>
+              <span class="transfer-pct" id="transfer-pct">0%</span>
+            </div>
+            <div class="transfer-bar"><i id="transfer-fill"></i></div>
+            <div class="transfer-foot" id="transfer-foot"></div>
+          </div>
+
+          <div class="folder-card">
+            <div class="folder-info">
+              <span class="folder-label">Папка сохранения</span>
+              <span class="folder-path" id="save-dir-path"></span>
+            </div>
+            <div class="folder-btns">
+              <button type="button" class="icon-btn" id="btn-change-dir" title="Изменить папку" aria-label="Изменить папку">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"/>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+              </button>
+              <button type="button" class="icon-btn" id="btn-open-dir" title="Открыть папку" aria-label="Открыть папку">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom network selector bar -->
+    <footer class="net-bar">
+      <div class="net-select-wrap">
+        <span class="net-dot" id="net-dot"></span>
+        <select id="ip-select" aria-label="Сетевой интерфейс"></select>
+      </div>
+      <div class="net-actions">
+        <button type="button" class="icon-btn-sm" id="btn-copy-url" title="Копировать ссылку" aria-label="Копировать ссылку">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+        </button>
+        <button type="button" class="icon-btn-sm" id="btn-rotate" title="Обновить ссылку и QR" aria-label="Обновить QR">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
